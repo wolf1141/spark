@@ -25,11 +25,18 @@ project: iron-ai-assistant
 The fixture package's data layer: a parser so a human-editable file
 becomes typed records.
 
+## Build instructions
+
+- Language: Python
+- Framework/toolchain: Python standard library and pytest
+- Architecture: Keep parsing pure behind the existing package boundary
+
 ## Acceptance criteria
 
 - Named test `test_window_basic` passes: with `today=2026-02-20` and
   window_days=14 the registry returns the occasion within the window.
 - `parse_registry` raises `RegistryError` on an entry with `month: 13`
+- python -m pytest -q returns exit code 0
 
 ## Blocked by
 
@@ -51,6 +58,20 @@ def _bridge(issue_text: str, item_id: str = "TF-1", **kwargs) -> str:
     return textwrap.dedent(issue_to_workitem(
         issue_text, item_id=item_id, priority="p2", project="test", **kwargs
     ))
+
+
+def _contract_issue(instructions: str | None, acceptance: list[str]) -> str:
+    build = (
+        ""
+        if instructions is None
+        else f"\n## Build instructions\n\n{instructions}\n"
+    )
+    criteria = "\n".join(f"- {criterion}" for criterion in acceptance)
+    return (
+        f"# Contract fixture\n\n## What to build\n\nBuild a package.\n"
+        f"{build}\n## Acceptance criteria\n\n{criteria}\n\n"
+        "## Blocked by\n\n- None.\n"
+    )
 
 
 # -- Part A: body carry ------------------------------------------------------
@@ -91,7 +112,7 @@ x = "---"
             item = parse_file(str(path))
         assert item is not None and item.parse_error is None
         assert item.id == "TF-HR"
-        assert len(item.acceptance) == 2
+        assert len(item.acceptance) == 3
         assert validate(item) is None
         assert "---" in item.body
         assert 'x = "---"' in item.body
@@ -172,7 +193,7 @@ class TestFidelityGate:
         issue_path.write_text(drifted, encoding="utf-8")
         assert cli.cmd_check(str(drafts)) != 0
         out = capsys.readouterr().out
-        assert "TF-1 fidelity: criterion count mismatch: staged 2 vs source 3" in out
+        assert "TF-1 fidelity: criterion count mismatch: staged 3 vs source 4" in out
 
     def test_missing_source_issue_file_fails(self, tmp_path,
                                              monkeypatch, capsys):
@@ -205,3 +226,81 @@ class TestFidelityGate:
         assert cli.cmd_deposit("goal-1", str(drafts), str(queue)) != 0
         assert not list(queue.glob("*.md"))
         assert (drafts / "item.md").exists()
+
+
+class TestForgeBuildContract:
+    def test_missing_build_instructions_refuses_handoff(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        monkeypatch.chdir(tmp_path)
+        issue = _contract_issue(
+            None, ["python -m pytest -q returns exit code 0"]
+        )
+        drafts, _ = _stage(tmp_path, issue)
+
+        assert cli.cmd_check(str(drafts)) != 0
+        assert "TF-1 build contract: missing ## Build instructions" in (
+            capsys.readouterr().out
+        )
+
+    def test_incomplete_build_instructions_refuses_handoff(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        monkeypatch.chdir(tmp_path)
+        issue = _contract_issue(
+            "- Language: TypeScript",
+            ["cd frontend && npx vitest run returns exit code 0"],
+        )
+        drafts, _ = _stage(tmp_path, issue)
+
+        assert cli.cmd_check(str(drafts)) != 0
+        out = capsys.readouterr().out
+        assert "missing Framework/toolchain" in out
+        assert "missing Architecture" in out
+
+    def test_missing_exact_verification_command_refuses_handoff(
+        self, tmp_path, monkeypatch, capsys
+    ):
+        monkeypatch.chdir(tmp_path)
+        issue = _contract_issue(
+            """- Language: TypeScript
+- Framework/toolchain: React and Vite
+- Architecture: Feature modules under the existing frontend boundary""",
+            ["Named test test_widget passes"],
+        )
+        drafts, _ = _stage(tmp_path, issue)
+
+        assert cli.cmd_check(str(drafts)) != 0
+        assert "no exact command ending in 'returns exit code 0'" in (
+            capsys.readouterr().out
+        )
+
+    def test_typescript_contract_reaches_forge_unchanged(
+        self, tmp_path, monkeypatch
+    ):
+        monkeypatch.chdir(tmp_path)
+        issue = _contract_issue(
+            """- Language: TypeScript
+- Framework/toolchain: React and Vite
+- Architecture: Feature module under frontend/src/features/settings""",
+            [
+                "cd frontend && npx tsc -b returns exit code 0",
+                "cd frontend && npx eslint src/ returns exit code 0",
+                "cd frontend && npx vitest run returns exit code 0",
+            ],
+        )
+        drafts, _ = _stage(tmp_path, issue)
+
+        assert cli.cmd_check(str(drafts)) == 0
+        item = parse_file(str(drafts / "item.md"))
+        assert item is not None
+        assert "Language: TypeScript" in item.body
+        assert (
+            "Architecture: Feature module under "
+            "frontend/src/features/settings"
+        ) in item.body
+        assert item.acceptance == [
+            "cd frontend && npx tsc -b returns exit code 0",
+            "cd frontend && npx eslint src/ returns exit code 0",
+            "cd frontend && npx vitest run returns exit code 0",
+        ]

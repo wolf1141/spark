@@ -33,10 +33,11 @@ Load the full standard only when the task is architectural, ambiguous, risky, or
 - `lint.py` — thin re-export of `ironlib.executability` (keep it thin; the linter itself lives in iron-lib).
 - `graph.py` — DAG gate: cycles, dangling deps, rootless sets, duplicate ids.
 - `bridge.py` — issue → work-item translation. Carries the issue body minus its frontmatter and the two extracted sections; criteria live only in frontmatter; stamps `source_issue:`.
+- `build_contract.py` — deterministic SPARK→FORGE gate. SPARK-authored items must carry language, framework/toolchain, architecture, and at least one exact exit-zero verification command.
 - `fidelity.py` — independent re-extraction of the source issue's criteria + comparison. **Its parser must never share code with `bridge._extract_list_section`** — the independence is the gate's entire value (a shared bug corrupts both sides identically and the comparison passes; vault issue 036 is the proof). Deduplicating them is not a cleanup, it is a regression.
 - `cli.py` — command dispatch and file moves only. `deposit` re-runs the full check and moves only the exact files that parsed and passed; deposit is batch-atomic.
 - Invariant: a staged work item is a pure function of its source issue. Fixes go into the issue, then re-bridge. There is no fidelity waiver by design.
 
 ## Verification Standard
 
-Full pytest green before claiming done (44 tests as of 2026-07-11). Gate changes need a regression test demonstrating the failure they close — follow the pattern in `tests/test_fidelity.py` (which recreates the 036-class corruption) and the H1–H3/M3 tests in `tests/test_sb4.py`.
+Full pytest green before claiming done (48 tests as of 2026-08-01). Gate changes need a regression test demonstrating the failure they close — follow the pattern in `tests/test_fidelity.py` (which recreates the 036-class corruption) and the H1–H3/M3 tests in `tests/test_sb4.py`.

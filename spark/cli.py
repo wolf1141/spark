@@ -13,8 +13,9 @@ import sys
 from pathlib import Path
 
 from spark.goal import classify
+from spark.build_contract import check as check_build_contract
 from spark.lint import check_item
-from spark.fidelity import check_fidelity
+from spark.fidelity import check_fidelity, read_source_issue_key
 from spark.graph import validate as graph_validate
 from ironlib.work_item import load_all, validate as validate_item
 
@@ -50,7 +51,7 @@ def cmd_check(draft_dir: str, forge_queue: str | None = None) -> int:
         if _norm(md) not in parsed_paths:
             errors.append(f"{md.name}: cannot parse frontmatter (no work item)")
 
-    # Schema + lint each parsed item
+    # Schema + build-contract + lint each parsed item
     for item in items:
         if item.parse_error:
             errors.append(item.parse_error)
@@ -69,6 +70,11 @@ def cmd_check(draft_dir: str, forge_queue: str | None = None) -> int:
         # Independent re-extraction (spark.fidelity) so a bridge bug cannot
         # corrupt both sides identically — audit finding C / issue 036.
         if item.source_path:
+            if read_source_issue_key(item.source_path) is not None:
+                errors.extend(
+                    f"{item.id} build contract: {flag}"
+                    for flag in check_build_contract(item.body, item.acceptance)
+                )
             errors.extend(
                 check_fidelity(item.id, item.source_path, item.acceptance)
             )

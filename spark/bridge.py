@@ -119,8 +119,9 @@ def issue_to_workitem(
     The body carries the issue text verbatim MINUS the issue's own
     frontmatter and the ``Acceptance criteria`` / ``Blocked by`` sections:
     frontmatter is the contract, body is the intent, and criteria live ONLY
-    in the frontmatter. FORGE's drain pipes ``item.body`` into the build
-    prompt, so the carried intent reaches the builder directly.
+    in the frontmatter. The carried ``Build instructions`` section therefore
+    reaches FORGE's builder unchanged while exact verification commands reach
+    factory acceptance through the criteria frontmatter.
 
     Does NOT copy file paths from the issue (they go stale).
     """

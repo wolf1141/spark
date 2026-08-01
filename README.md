@@ -23,6 +23,7 @@ This repo exists (rather than the shell living in the vault) for a tooling reaso
 - `spark.lint` — re-export of `ironlib.executability`, the acceptance-criterion executability linter (vibe-word denylist + checkable-verb/anchor gates).
 - `spark.graph` — dependency-graph gate: cycles, dangling `depends_on`, rootless sets, duplicate ids.
 - `spark.bridge` — the format bridge: a `to-tickets` prose issue → a FORGE work-item `.md`. Carries the issue body (minus its frontmatter and the extracted `## Acceptance criteria` / `## Blocked by` sections) so FORGE's builder sees planner intent; criteria live **only** in frontmatter; stamps `source_issue:` for the fidelity gate.
+- `spark.build_contract` — rejects SPARK-authored items unless `## Build instructions` names the language, framework/toolchain, and architecture and acceptance includes an exact command ending in `returns exit code 0`.
 - `spark.fidelity` — the independent fidelity gate: re-extracts the source issue's criteria with a **deliberately separate parser** and requires count + normalized-text equality against the staged item. Do not "dedupe" this with `bridge._extract_list_section` — implementation independence is load-bearing (a shared extractor bug would corrupt both sides identically; that is exactly how vault issue 036 escaped every gate).
 - `spark.cli` — `check` / `deposit` / `queue` / `replan`; pure mechanism, no judgment.
 
@@ -37,9 +38,9 @@ python -m spark.cli queue   <spark-queue-dir>                # list Goals / Boun
 python -m spark.cli replan  <item.md>                        # replan budget; escalates at count >= 2
 ```
 
-`check` failure classes: linter flags, schema errors (missing/empty `acceptance`, bad `priority`), unparseable `.md` files, duplicate ids, graph errors, and fidelity mismatches (`<id> fidelity: …`, `<id>: source issue not found: …`).
+`check` failure classes: linter flags, schema errors (missing/empty `acceptance`, bad `priority`), incomplete FORGE build contracts, unparseable `.md` files, duplicate ids, graph errors, and fidelity mismatches (`<id> fidelity: …`, `<id>: source issue not found: …`).
 
-Contract points enforced here, decided in the vault records above: staged work items are a pure function of their source issue (fix the issue and re-bridge — never hand-edit a staged file; the fidelity gate has no waiver), deposit is batch-atomic, and the human gate happens before `deposit` (the skill presents items one at a time for per-item verdicts).
+Contract points enforced here, decided in the vault records above: staged work items are a pure function of their source issue (fix the issue and re-bridge — never hand-edit a staged file; the fidelity gate has no waiver), build instructions own the output stack and architecture, verification commands use FORGE's exact exit-zero syntax, deposit is batch-atomic, and the human gate happens before `deposit` (the skill presents items one at a time for per-item verdicts).
 
 ## Development
 
